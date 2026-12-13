@@ -1,0 +1,143 @@
+<!doctype html><html lang="de"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>PSAXDE • Raster Club</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:#0b0b12;color:#ecebf8;display:grid;place-items:center;font: bold 13px monospace}main{width:min(94vw,105vh,1050px);padding:18px 0}header,footer,button,a,span{display:flex;align-items:center}header,footer{justify-content:space-between}header{margin-bottom:19px;letter-spacing:2px;font:900 italic 19px Arial;letter-spacing:1px}i{display:inline-block;width:28px;height:18px;background:linear-gradient(#69ebeb 27%,transparent 27% 37%,#9582ff 37% 63%,transparent 63% 73%,#ff7aaa 73%);transform:skew(-22deg);margin:0 12px 0 4px}button,a{font:bold 12px monospace;color:#c5c3d6;background:transparent;border:none;text-decoration:none;cursor:pointer;gap:8px;padding:10px;letter-spacing:1px}a:hover,button:hover{color:#7dfafa}section{position:relative;background:black;box-shadow:0 0 0 1px #343244,0 16px 70px #17123860}canvas{width:100%;display:block;image-rendering:pixelated}section:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#0003 2px 3px);pointer-events:none}footer{margin-top:18px}#sound{color:#08091a;background:#83efea;border-radius:4px;padding:12px 17px}#sound:hover{background:white}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}small{color:#9693ab;letter-spacing:1px;margin-left:18px}main:fullscreen{background:black;display:flex;flex-direction:column;justify-content:center;padding:0 2vw}main:fullscreen section{width:min(96vw,135vh);align-self:center}main:fullscreen header{display:none}@media(max-width:600px){small{display:none}header{font-size:15px}}
+@media(max-width:600px){small{display:block;font-size:9px;margin-left:9px}#sound{padding:10px}}@media(orientation:landscape) and (max-height:520px){header{display:none}main{width:min(94vw,130svh);padding:0}footer{margin-top:5px}} #nav{color:#83efea;border:1px solid #354555;border-radius:4px}#pad div{display:flex;gap:12px;margin-top:12px}#pad button{flex:1;background:#23223a;border:1px solid #595879;border-radius:6px;justify-content:center;min-height:54px;font-size:17px;touch-action:none;user-select:none;-webkit-user-select:none}#pad button:active{background:#516695}p{text-align:center;font:14px/1.6 system-ui;color:#bbb9da}main:fullscreen:has(#pad:not([hidden])) section{width:min(96vw,106vh)}@media(max-width:480px){a{font-size:10px;padding:7px;gap:3px}i{width:18px;margin-right:6px}header{font-size:13px}}@media(orientation:landscape) and (max-height:520px){main:has(#pad:not([hidden])){width:95vw;display:grid;grid-template-columns:1fr 26vw;gap:5px}main:has(#pad:not([hidden])) section{width:min(65vw,145svh);grid-row:1/3}#pad p,small{display:none}#pad div{gap:3px}#pad button{font-size:11px;padding:3px}#sound{padding:5px}footer{margin:0}footer button{padding:6px}} </style>
+<main><header><span><i></i>PSAXDE</span><a id="nav" href="game.html">▶ SPIEL</a><a download="psaxde.prg"><svg viewBox="0 0 24 24"><path d="M12 2v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>PSAXDE.PRG</a></header>
+<section><canvas width="320" height="200" aria-label="PSAXDE C64 Demo"></canvas></section>
+<footer><span><button id="sound"><svg viewBox="0 0 20 20"><path d="M2 7v6m4-9v12m4-15v18m4-15v12m4-9v6"/></svg><b>TON AN</b></button><small><output></output></small></span><span><button id="pause" aria-label="Pause">❚❚</button><button id="full" aria-label="Vollbild"><svg viewBox="0 0 20 20"><path d="M1 7V1h6m6 0h6v6m0 6v6h-6m-6 0H1v-6"/></svg></button></span></footer><div id="pad" hidden><div><button value="4" aria-label="Links">◀</button><button value="16">START</button><button value="8" aria-label="Rechts">▶</button></div><p>Sammle 16 türkise Rauten. Weiche roten Minen aus.<br>Zum Steuern tippen oder ← / → drücken. Leertaste startet.</p></div></main>
+<script>
+const game=false
+const data='PROGRAM',m=new Uint8Array(65536)
+document.querySelector('a[download]').href='data:application/octet-stream;base64,'+data
+m.set(Uint8Array.from(atob(data).slice(2),c=>c.charCodeAt(0)),2049)
+m[0xdc00]=255
+let y=0,pc=2064,a=0,x=0,z=0,c=0
+const next=()=>m[pc++],addr=()=>next()+256*next(),flags=v=>z=v&255
+// Only the 6510 instructions used by psaxde.prg. Yield at raster polling.
+function step(){
+ let seen=false
+ for(let n=0;n<20000;n++){
+ let k,v
+ switch(next()){
+ case 240:v=next();if(!z)pc+=(v<<24)>>24;break
+ case 206:k=addr();m[k]=flags(m[k]-1);break
+ case 205:v=m[addr()];flags(a-v);c=+(a>=v);break
+ case 165:a=flags(m[next()]);break
+ case 133:m[next()]=a;break
+ case 160:y=flags(next());break
+ case 177:k=next();a=flags(m[m[k]+256*m[k+1]+y]);break
+ case 145:k=next();m[m[k]+256*m[k+1]+y]=a;break
+ case 230:k=next();m[k]=flags(m[k]+1);break
+ case 10:c=a>>7;a=flags(a*2);break
+ case 109:v=a+m[addr()]+c;c=v>>8;a=flags(v);break
+ case 168:y=flags(a);break
+ case 185:a=flags(m[addr()+y]);break
+ case 188:y=flags(m[addr()+x]);break
+ case 152:a=flags(y);break
+ case 221:v=m[addr()+x];flags(a-v);c=+(a>=v);break
+ case 224:v=next();flags(x-v);c=+(x>=v);break
+ case 176:v=next();if(c)pc+=(v<<24)>>24;break
+ case 144:v=next();if(!c)pc+=(v<<24)>>24;break
+ case 153:m[addr()+y]=a;break
+ case 200:y=flags(y+1);break
+ case 120:case 216:break
+ case 169:a=flags(next());break
+ case 162:x=flags(next());break
+ case 141:m[addr()]=a;break
+ case 157:m[addr()+x]=a;break
+ case 189:a=flags(m[addr()+x]);break
+ case 174:x=flags(m[addr()]);break
+ case 173:k=addr();if(k===0xd012){if(seen){pc-=3;return}seen=true;m[k]=249}a=flags(m[k]);break
+ case 201:v=next();flags(a-v);c=+(a>=v);break
+ case 208:v=next();if(z)pc+=(v<<24)>>24;break
+ case 48:v=next();if(z&128)pc+=(v<<24)>>24;break
+ case 232:x=flags(x+1);break
+ case 202:x=flags(x-1);break
+ case 238:k=addr();m[k]=flags(m[k]+1);break
+ case 76:pc=addr();break
+ case 138:a=flags(x);break
+ case 170:x=flags(a);break
+ case 24:c=0;break
+ case 105:v=a+next()+c;c=v>>8;a=flags(v);break
+ case 74:c=a&1;a=flags(a>>1);break
+ case 42:v=a*2+c;c=v>>8;a=flags(v);break
+ case 62:k=addr()+x;v=m[k]*2+c;c=v>>8;m[k]=flags(v);break
+ case 41:a=flags(a&next());break
+ default:throw Error(pc-1)
+ }}
+ throw Error('raster timeout')
+}
+const ctx=document.querySelector('canvas').getContext('2d'),im=ctx.createImageData(320,200),p=new Uint32Array(im.data.buffer)
+const colors='000000 ffffff 923c48 79e9e5 b45ac7 62b755 40318d ffea87 c46c3c 764921 ff818a 444444 797979 a9ff9f 8079fa bbbbbb'.split(' ').map(h=>0xff000000|parseInt(h.match(/../g).reverse().join(''),16))
+function draw(){
+ for(let i=0;i<8000;i++){
+ let b=m[8192+i],col=m[1024+(i>>3)],o=Math.floor(i/320)*2560+(i&7)*320+(i%320&~7)
+ for(let j=0;j<8;j++)p[o+j]=colors[b&(128>>j)?col>>4:col&15]
+ }
+ for(let i=7;i>=0;i--){
+ if(!(m[53269]&(1<<i)))continue
+ let sx=m[53248+2*i]+((m[53264]>>i&1)<<8)-24,sy=m[53249+2*i]-50
+ for(let j=0;j<504;j++)if(m[m[2040+i]*64+(j>>3)]&(128>>(j&7)))p[(sy+Math.floor(j/24))*320+sx+j%24]=colors[m[53287+i]]
+ }
+ document.querySelector('output').textContent=game?('◆ '+m[226]+'/16  ♥ '+m[225]):['01 SUNSET','02 VORTEX','03 CUBE','04 PLASMA','05 CRYSTAL','06 WARP','07 ION','08 PRISM','09 ORBIT','10 POLAR','11 FLARE','12 CHROMA'][m[253]>>1];ctx.putImageData(im,0,0)
+}
+let ac,source,playing=true,sound=false,last=performance.now(),time=0,frames=0
+function animate(now){
+ if(playing){
+ time+=Math.min(150,now-last)
+ while(time>=20){if(game){m[0xdc00]=255^(held|pulse);pulse=0}step();frames++;time-=20}
+ draw()
+ }
+ last=now;requestAnimationFrame(animate)
+}
+step();frames++;requestAnimationFrame(animate)
+// Render the actual register sequence into a looping mono buffer.
+function synth(){
+ const buf=ac.createBuffer(1,6144*960,48000),out=buf.getChannelData(0),saved=m.slice(),state=[pc,a,x,z,c,y]
+ let phase=[0,0,0],lp=0,dc=0
+ for(let i=0;i<6144;i++){
+ let off=((m[253]*256+m[251]+6143)%6144)*960
+ for(let j=0;j<960;j++){
+ let mix=0
+ for(let v=0;v<3;v++){
+ let r=54272+7*v,f=(m[r]+256*m[r+1])*985248/16777216/48000
+ let t=phase[v]=(phase[v]+f)%1
+ mix+=(m[r+4]&128?Math.random()*2-1:m[r+4]&32?t*2-1:m[r+4]&16?1-4*Math.abs(t-.5):t<(m[r+2]+256*m[r+3])/4096?1:-1)*[.34,.12,.15][v]
+ }
+ lp+=.36*(mix-lp);dc+=.003*(lp-dc);out[off+j]=lp-dc
+ }
+ step()
+ }
+ m.set(saved);[pc,a,x,z,c,y]=state;return buf
+}
+let track
+function sync(){
+ if(source){source.stop();source=null}
+ if(sound&&playing){
+ ac??=new AudioContext();ac.resume();track??=synth();last=performance.now()
+ source=ac.createBufferSource();source.buffer=track;source.loop=true;source.connect(ac.destination);source.start(0,((frames-1)%6144)/50)
+ }
+}
+const btn=document.querySelector('#sound'),pause=document.querySelector('#pause')
+btn.onclick=()=>{sound=!sound;btn.querySelector('b').textContent=sound?'TON AUS':'TON AN';sync()}
+pause.onclick=()=>{playing=!playing;pause.textContent=playing?'❚❚':'▶';pause.ariaLabel=playing?'Pause':'Weiter';sync()}
+document.querySelector('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen()
+const nav=document.querySelector('#nav'),pad=document.querySelector('#pad')
+if(game){
+ nav.href='index.html';nav.textContent='◀ DEMO';pad.hidden=false
+ document.querySelector('canvas').ariaLabel='Vortex Run'
+}
+const masks={ArrowLeft:4,ArrowRight:8,Space:16}
+let held=0,pulse=0
+function press(mask){held|=mask;pulse|=mask}
+function release(mask){held&=~mask}
+for(const button of pad.querySelectorAll('button')){
+ const mask=+button.value
+ button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);press(mask)}
+ button.onlostpointercapture=()=>release(mask)
+}
+onblur=()=>held=pulse=0
+onkeyup=e=>release(masks[e.code]||0)
+onkeydown=e=>{if(game&&masks[e.code]){e.preventDefault();if(!e.repeat)press(masks[e.code]);return}keys(e)}
+function keys(e){if(e.code==='Space'){e.preventDefault();pause.click()}if(e.code==='KeyM')btn.click()}
+</script></html>
